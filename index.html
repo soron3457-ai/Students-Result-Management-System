@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Student Result Management System</title>
+<meta name="claude:search" content="A student result management system. Add students, enter subject marks, see grades, GPA and pass or fail status, search the list and open a marksheet. Also known as a marks or gradebook system.">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f4;--card:#fff;--ink:#132a3a;--mute:#566b78;--line:#cdd9de;--acc:#17695a;--on:#fff;--bad:#b3362c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b23;--card:#172731;--ink:#e6eef1;--mute:#9db1bc;--line:#2e4450;--acc:#6cc9b3;--on:#0f1b23;--bad:#ff8d82;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1b23;--card:#172731;--ink:#e6eef1;--mute:#9db1bc;--line:#2e4450;--acc:#6cc9b3;--on:#0f1b23;--bad:#ff8d82;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:20px 16px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;margin:0 0 8px}h1{font-size:1.9rem;border-bottom:4px double var(--acc);padding-bottom:10px}h2{font-size:1.25rem}
+section{background:var(--card);border:1px solid var(--line);padding:16px;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{font-size:.9rem;color:var(--mute)}
+input{display:block;width:100%;font:inherit;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button{font:inherit;font-weight:600;padding:7px 14px;border:1px solid var(--acc);background:var(--acc);color:var(--on);cursor:pointer;margin:10px 6px 0 0}
+button.alt{background:none;color:var(--acc)}td button{margin:0 4px 0 0;padding:2px 8px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bad{color:var(--bad)}#msg{min-height:1.5em;margin:8px 0 0}
+.stamp{display:inline-block;border:3px double currentColor;padding:2px 14px;font-weight:600;transform:rotate(-4deg);color:var(--acc)}.stamp.bad{color:var(--bad)}
+@media print{body{background:#fff}main>:not(#sheet),#sheet button{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Student Result Management System</h1>
+<p id="stats"></p>
+<section>
+<h2 id="formTitle">Add student</h2>
+<form id="form" novalidate>
+<div class="grid" id="fields"></div>
+<button type="submit" id="save">Save result</button><button type="button" class="alt" id="clear">Clear form</button>
+<p id="msg" role="status"></p>
+</form>
+</section>
+<section id="sheet" hidden></section>
+<section>
+<h2>Results</h2>
+<label>Search by name, roll or class<input id="q"></label>
+<div class="wrap"><table><thead><tr><th>Roll</th><th>Name</th><th>Class</th><th>Total</th><th>GPA</th><th>Grade</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+</main>
+<script>
+const SUB=["Bangla","English","Mathematics","Science","ICT"],KEY="srms-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let data=[{roll:"1",name:"Ayesha Rahman",cls:"10",m:[82,76,91,88,95]},{roll:"2",name:"Tanvir Hasan",cls:"10",m:[65,58,72,61,80]},{roll:"3",name:"Nusrat Jahan",cls:"10",m:[55,48,29,50,67]}],edit=-1,armed=-1;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))data=s}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){return false}};
+const grade=n=>n>=80?["A+",5]:n>=70?["A",4]:n>=60?["A-",3.5]:n>=50?["B",3]:n>=40?["C",2]:n>=33?["D",1]:["F",0];
+function result(s){
+const g=s.m.map(grade),fail=g.some(x=>!x[1]),gpa=fail?0:g.reduce((a,x)=>a+x[1],0)/g.length;
+const letter=fail?"F":gpa>=5?"A+":gpa>=4?"A":gpa>=3.5?"A-":gpa>=3?"B":gpa>=2?"C":"D";
+return{total:s.m.reduce((a,b)=>a+b,0),gpa:gpa.toFixed(2),letter,fail}}
+const field=(id,label,extra="")=>`<label>${label}<input id="${id}" ${extra}></label>`;
+$("fields").innerHTML=field("name","Student name")+field("roll","Roll number")+field("cls","Class")+SUB.map((n,i)=>field("m"+i,n+" (0–100)",'type="number" min="0" max="100"')).join("");
+function render(){
+const q=$("q").value.trim().toLowerCase(),passed=data.filter(s=>!result(s).fail).length;
+$("stats").textContent=`${data.length} students, ${passed} passed, ${data.length-passed} failed`;
+$("rows").innerHTML=data.map((s,i)=>{if(![s.name,s.roll,s.cls].join(" ").toLowerCase().includes(q))return"";const r=result(s);
+return`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.cls)}</td><td>${r.total}</td><td>${r.gpa}</td><td class="${r.fail?"bad":""}">${r.letter}</td><td><button data-a="view" data-i="${i}">View</button><button class="alt" data-a="edit" data-i="${i}">Edit</button><button class="alt" data-a="del" data-i="${i}">${armed==i?"Confirm delete":"Delete"}</button></td></tr>`}).join("")||'<tr><td colspan="7">No students found. Add one above or change the search.</td></tr>'}
+function reset(){$("form").reset();edit=-1;$("formTitle").textContent="Add student"}
+$("form").onsubmit=e=>{e.preventDefault();
+const s={name:$("name").value.trim(),roll:$("roll").value.trim(),cls:$("cls").value.trim(),m:SUB.map((_,i)=>$("m"+i).value===""?NaN:Number($("m"+i).value))};
+let err="";
+if(!s.name||!s.roll||!s.cls)err="Enter the name, roll number and class.";
+else if(s.m.some(n=>!(n>=0&&n<=100)))err="Enter marks from 0 to 100 for every subject.";
+else if(data.some((d,i)=>i!==edit&&d.roll===s.roll&&d.cls===s.cls))err="That roll number already exists in this class.";
+if(err){$("msg").textContent=err;$("msg").className="bad";return}
+if(edit<0)data.push(s);else data[edit]=s;
+$("msg").textContent=store()?"Result saved.":"Saved for now, but this browser is blocking storage.";$("msg").className="";
+$("sheet").hidden=true;reset();render()};
+$("clear").onclick=()=>{reset();$("msg").textContent=""};
+$("q").oninput=render;
+$("rows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i,a=b.dataset.a,s=data[i];
+if(a==="del"){if(armed!==i){armed=i;render();return}data.splice(i,1);armed=-1;store();reset();$("sheet").hidden=true;render();return}
+armed=-1;render();
+if(a==="edit"){edit=i;$("formTitle").textContent="Edit student";["name","roll","cls"].forEach(k=>$(k).value=s[k]);s.m.forEach((n,j)=>$("m"+j).value=n);$("form").scrollIntoView();$("name").focus();return}
+const r=result(s);$("sheet").hidden=false;
+$("sheet").innerHTML=`<h2>Marksheet: ${esc(s.name)}</h2><p>Roll ${esc(s.roll)}, class ${esc(s.cls)}</p><div class="wrap"><table><tr><th>Subject</th><th>Marks</th><th>Grade</th></tr>${SUB.map((n,j)=>`<tr><td>${n}</td><td>${s.m[j]}</td><td>${grade(s.m[j])[0]}</td></tr>`).join("")}</table></div><p>Total ${r.total} of ${SUB.length*100}. GPA ${r.gpa}, grade ${r.letter}.</p><span class="stamp ${r.fail?"bad":""}">${r.fail?"Failed":"Passed"}</span><br><button class="alt" id="close">Close marksheet</button>`;
+$("close").onclick=()=>$("sheet").hidden=true;$("sheet").scrollIntoView()};
+render();
+</script>
+</body>
+</html>
